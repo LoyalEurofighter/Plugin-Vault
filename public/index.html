@@ -1,0 +1,612 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Plugin Vault — Self-Hosted Plugin &amp; Modpack Repository</title>
+  <meta
+    name="description"
+    content="Upload, organize, and download plugins, mods, configs, and bundled modpack profiles from a self-hosted Docker repository."
+  />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="container topbar-inner">
+        <div class="brand">
+          <div class="brand-mark" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z" />
+              <path d="m3.3 7 8.7 5 8.7-5" />
+              <path d="M12 22V12" />
+            </svg>
+          </div>
+          <div>
+            <h1 class="brand-title">Plugin Vault</h1>
+            <p class="brand-subtitle" id="stats-summary">Loading vault…</p>
+          </div>
+        </div>
+
+        <nav class="main-nav" aria-label="Primary sections">
+          <button type="button" class="nav-tab active" data-tab="files" id="tab-files">
+            <span>Plugins</span>
+            <span class="nav-count" id="nav-files-count">0</span>
+          </button>
+          <button type="button" class="nav-tab" data-tab="profiles" id="tab-profiles">
+            <span>Profiles</span>
+            <span class="nav-count" id="nav-profiles-count">0</span>
+          </button>
+          <button type="button" class="nav-tab hidden" data-tab="accounts" id="tab-accounts">
+            <span>Accounts</span>
+          </button>
+        </nav>
+
+        <div class="topbar-actions">
+          <button type="button" id="setup-btn" class="btn btn-primary hidden">
+            Setup Admin
+          </button>
+
+          <button type="button" id="login-btn" class="btn btn-secondary hidden">
+            Sign in
+          </button>
+
+          <button type="button" id="user-menu-btn" class="user-chip hidden" title="Account settings">
+            <span class="user-avatar" id="user-avatar">A</span>
+            <span class="user-chip-text">
+              <span id="user-chip-name">admin</span>
+              <span class="role-pill" id="user-chip-role">admin</span>
+            </span>
+          </button>
+
+          <button type="button" id="primary-action-btn" class="btn btn-primary">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+              <polyline points="17 8 12 3 7 8" />
+              <line x1="12" x2="12" y1="3" y2="15" />
+            </svg>
+            <span id="primary-action-label">Upload</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main class="container main-content">
+      <!-- First-run admin setup banner -->
+      <section id="setup-banner" class="notice-banner hidden" role="status">
+        <div>
+          <strong>Welcome to Plugin Vault!</strong>
+          <span>Create your admin account to start uploading plugins, building modpack profiles, and authorizing other users.</span>
+        </div>
+        <button type="button" id="banner-setup-btn" class="btn btn-primary btn-sm">Create admin account</button>
+      </section>
+
+      <!-- TAB 1: PLUGINS & FILES -->
+      <div id="view-files" class="view-panel">
+        <section
+          id="quick-dropzone"
+          class="quick-dropzone"
+          tabindex="0"
+          role="button"
+          aria-label="Drop files here or click to upload"
+        >
+          <div class="quick-dropzone-icon" aria-hidden="true">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 13v8" />
+              <path d="M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242" />
+              <path d="m8 17 4-4 4 4" />
+            </svg>
+          </div>
+          <div class="quick-dropzone-text">
+            <strong>Drop plugins or files anywhere</strong>
+            <span>to upload, or click here to browse · Max <span id="max-size-label">250</span> MB per file</span>
+          </div>
+          <span class="quick-dropzone-hint">Supports .jar, .zip, .dll, .js, .py, .tar.gz &amp; any file</span>
+        </section>
+
+        <section class="toolbar" aria-label="Search and filter files">
+          <div class="search-field">
+            <svg class="search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="11" cy="11" r="8" />
+              <path d="m21 21-4.3-4.3" />
+            </svg>
+            <input
+              type="search"
+              id="search-input"
+              class="search-input"
+              placeholder="Search plugins, filenames, versions, tags…"
+              autocomplete="off"
+            />
+            <kbd class="search-kbd" aria-hidden="true">/</kbd>
+          </div>
+
+          <div class="toolbar-controls">
+            <label class="sort-wrapper" for="sort-select">
+              <span class="sr-only">Sort files by</span>
+              <select id="sort-select" class="select-input">
+                <option value="newest">Newest first</option>
+                <option value="downloads">Most downloaded</option>
+                <option value="name">Name (A–Z)</option>
+                <option value="size">Largest first</option>
+                <option value="oldest">Oldest first</option>
+              </select>
+            </label>
+          </div>
+        </section>
+
+        <nav class="category-bar" id="category-bar" aria-label="Filter by category"></nav>
+
+        <section aria-label="Uploaded files">
+          <div id="item-list" class="item-list"></div>
+
+          <div id="empty-state" class="empty-state hidden">
+            <div class="empty-icon" aria-hidden="true">
+              <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z" />
+                <path d="m3.3 7 8.7 5 8.7-5" />
+                <path d="M12 22V12" />
+              </svg>
+            </div>
+            <h2 id="empty-title">Your vault is empty</h2>
+            <p id="empty-desc">
+              Upload your first plugin, mod, config, or archive to get instant browser and <code>curl</code> download links.
+            </p>
+            <button type="button" id="empty-upload-btn" class="btn btn-primary">
+              Upload your first file
+            </button>
+          </div>
+        </section>
+      </div>
+
+      <!-- TAB 2: PROFILES / MODPACKS -->
+      <div id="view-profiles" class="view-panel hidden">
+        <div class="section-header">
+          <div>
+            <h2 class="section-title">Profiles &amp; Modpacks</h2>
+            <p class="section-subtitle">Bundle multiple plugins into a single downloadable <code>.zip</code> archive with a manifest.</p>
+          </div>
+          <button type="button" id="new-profile-btn" class="btn btn-primary">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 5v14" />
+              <path d="M5 12h14" />
+            </svg>
+            <span>New Profile</span>
+          </button>
+        </div>
+
+        <section class="toolbar" aria-label="Search and sort profiles">
+          <div class="search-field">
+            <svg class="search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="11" cy="11" r="8" />
+              <path d="m21 21-4.3-4.3" />
+            </svg>
+            <input
+              type="search"
+              id="profile-search-input"
+              class="search-input"
+              placeholder="Search profiles, modpacks, included plugins…"
+              autocomplete="off"
+            />
+          </div>
+          <div class="toolbar-controls">
+            <select id="profile-sort-select" class="select-input" aria-label="Sort profiles">
+              <option value="newest">Newest first</option>
+              <option value="downloads">Most downloaded</option>
+              <option value="name">Name (A–Z)</option>
+              <option value="size">Largest first</option>
+            </select>
+          </div>
+        </section>
+
+        <div id="profile-list" class="item-list"></div>
+
+        <div id="profile-empty-state" class="empty-state hidden">
+          <div class="empty-icon" aria-hidden="true">
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M16 20V4a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16" />
+              <rect width="20" height="14" x="2" y="6" rx="2" />
+            </svg>
+          </div>
+          <h2 id="profile-empty-title">No profiles yet</h2>
+          <p id="profile-empty-desc">
+            Group plugins together into a downloadable modpack profile (for example, a server preset or client pack).
+          </p>
+          <button type="button" id="empty-profile-btn" class="btn btn-primary">
+            Create your first profile
+          </button>
+        </div>
+      </div>
+
+      <!-- TAB 3: ACCOUNTS (ADMIN ONLY) -->
+      <div id="view-accounts" class="view-panel hidden">
+        <div class="section-header">
+          <div>
+            <h2 class="section-title">User Accounts</h2>
+            <p class="section-subtitle">Create and edit accounts, or authorize contributors to upload plugins and build profiles.</p>
+          </div>
+          <button type="button" id="new-user-btn" class="btn btn-primary">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+              <circle cx="9" cy="7" r="4" />
+              <line x1="19" x2="19" y1="8" y2="14" />
+              <line x1="22" x2="16" y1="11" y2="11" />
+            </svg>
+            <span>Add Account</span>
+          </button>
+        </div>
+
+        <div id="users-list" class="item-list"></div>
+      </div>
+    </main>
+  </div>
+
+  <!-- Full-window drag overlay -->
+  <div id="drag-overlay" class="drag-overlay hidden" aria-hidden="true">
+    <div class="drag-overlay-card">
+      <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+        <polyline points="17 8 12 3 7 8" />
+        <line x1="12" x2="12" y1="3" y2="15" />
+      </svg>
+      <p>Drop files to upload to Plugin Vault</p>
+    </div>
+  </div>
+
+  <!-- Upload Modal -->
+  <div id="upload-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="upload-modal-title">
+    <div class="modal">
+      <div class="modal-header">
+        <h2 id="upload-modal-title">Upload to Vault</h2>
+        <button type="button" class="icon-btn" data-close-modal="upload-modal" aria-label="Close modal">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18" /><path d="m6 6 12 12" /></svg>
+        </button>
+      </div>
+
+      <form id="upload-form" class="modal-body">
+        <div id="modal-dropzone" class="modal-dropzone">
+          <input type="file" id="file-input" multiple class="sr-only" />
+          <div class="modal-dropzone-content" id="modal-dropzone-prompt">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+              <polyline points="17 8 12 3 7 8" />
+              <line x1="12" x2="12" y1="3" y2="15" />
+            </svg>
+            <p><strong>Click to choose files</strong> or drag and drop here</p>
+            <span class="hint-text">Select one file for custom details, or multiple files to batch upload</span>
+          </div>
+          <div id="selected-files-list" class="selected-files-list hidden"></div>
+        </div>
+
+        <div id="single-file-fields" class="form-grid">
+          <div class="form-group">
+            <label for="upload-name">Display name</label>
+            <input type="text" id="upload-name" placeholder="e.g. WorldEdit" maxlength="120" />
+          </div>
+          <div class="form-group">
+            <label for="upload-version">Version</label>
+            <input type="text" id="upload-version" placeholder="e.g. 7.3.0" maxlength="40" />
+          </div>
+        </div>
+
+        <div class="form-grid">
+          <div class="form-group">
+            <label for="upload-category">Category</label>
+            <select id="upload-category">
+              <option value="Plugin">Plugin</option>
+              <option value="Mod">Mod</option>
+              <option value="Theme">Theme</option>
+              <option value="Config">Config</option>
+              <option value="Tool">Tool</option>
+              <option value="Other">Other</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="upload-tags">Tags <span class="label-muted">(comma separated)</span></label>
+            <input type="text" id="upload-tags" placeholder="e.g. paper, 1.21, utils" />
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="upload-description">Notes / Description <span class="label-muted">(optional)</span></label>
+          <textarea id="upload-description" rows="2" maxlength="500" placeholder="What is this plugin or file for?"></textarea>
+        </div>
+
+        <div id="upload-progress-wrap" class="progress-wrap hidden">
+          <div class="progress-meta">
+            <span id="upload-progress-label">Uploading…</span>
+            <span id="upload-progress-pct" class="mono">0%</span>
+          </div>
+          <div class="progress-track">
+            <div id="upload-progress-bar" class="progress-bar"></div>
+          </div>
+        </div>
+
+        <div id="upload-error" class="form-error hidden" role="alert"></div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-close-modal="upload-modal">Cancel</button>
+          <button type="submit" id="upload-submit-btn" class="btn btn-primary" disabled>Upload file</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Edit Item Modal -->
+  <div id="edit-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="edit-modal-title">
+    <div class="modal">
+      <div class="modal-header">
+        <h2 id="edit-modal-title">Edit details</h2>
+        <button type="button" class="icon-btn" data-close-modal="edit-modal" aria-label="Close modal">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18" /><path d="m6 6 12 12" /></svg>
+        </button>
+      </div>
+      <form id="edit-form" class="modal-body">
+        <input type="hidden" id="edit-id" />
+        <div class="form-grid">
+          <div class="form-group">
+            <label for="edit-name">Display name</label>
+            <input type="text" id="edit-name" required maxlength="120" />
+          </div>
+          <div class="form-group">
+            <label for="edit-version">Version</label>
+            <input type="text" id="edit-version" maxlength="40" />
+          </div>
+        </div>
+        <div class="form-grid">
+          <div class="form-group">
+            <label for="edit-category">Category</label>
+            <select id="edit-category">
+              <option value="Plugin">Plugin</option>
+              <option value="Mod">Mod</option>
+              <option value="Theme">Theme</option>
+              <option value="Config">Config</option>
+              <option value="Tool">Tool</option>
+              <option value="Other">Other</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="edit-tags">Tags <span class="label-muted">(comma separated)</span></label>
+            <input type="text" id="edit-tags" />
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="edit-description">Notes / Description</label>
+          <textarea id="edit-description" rows="3" maxlength="500"></textarea>
+        </div>
+        <div id="edit-error" class="form-error hidden" role="alert"></div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-close-modal="edit-modal">Cancel</button>
+          <button type="submit" id="edit-submit-btn" class="btn btn-primary">Save changes</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Create / Edit Profile (Modpack) Modal -->
+  <div id="profile-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="profile-modal-title">
+    <div class="modal modal-lg">
+      <div class="modal-header">
+        <h2 id="profile-modal-title">Create Profile / Modpack</h2>
+        <button type="button" class="icon-btn" data-close-modal="profile-modal" aria-label="Close modal">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18" /><path d="m6 6 12 12" /></svg>
+        </button>
+      </div>
+      <form id="profile-form" class="modal-body">
+        <input type="hidden" id="profile-edit-id" />
+        <div class="form-grid">
+          <div class="form-group">
+            <label for="profile-name">Profile name</label>
+            <input type="text" id="profile-name" required maxlength="120" placeholder="e.g. Survival SMP 1.21" />
+          </div>
+          <div class="form-group">
+            <label for="profile-version">Version</label>
+            <input type="text" id="profile-version" maxlength="40" placeholder="e.g. 1.0.0" />
+          </div>
+        </div>
+        <div class="form-grid">
+          <div class="form-group">
+            <label for="profile-tags">Tags <span class="label-muted">(comma separated)</span></label>
+            <input type="text" id="profile-tags" placeholder="e.g. smp, paper, essential" />
+          </div>
+          <div class="form-group">
+            <label for="profile-description">Short description</label>
+            <input type="text" id="profile-description" maxlength="500" placeholder="What is included in this pack?" />
+          </div>
+        </div>
+
+        <div class="form-group">
+          <div class="picker-header">
+            <label for="profile-item-filter">Select plugins &amp; files to bundle</label>
+            <span class="mono hint-text" id="profile-selected-summary">0 selected</span>
+          </div>
+          <input
+            type="search"
+            id="profile-item-filter"
+            placeholder="Filter available plugins…"
+            autocomplete="off"
+          />
+          <div id="profile-item-picker" class="item-picker"></div>
+        </div>
+
+        <div id="profile-error" class="form-error hidden" role="alert"></div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-close-modal="profile-modal">Cancel</button>
+          <button type="submit" id="profile-submit-btn" class="btn btn-primary">Save profile</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Setup Initial Admin Modal -->
+  <div id="setup-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="setup-modal-title">
+    <div class="modal modal-sm">
+      <div class="modal-header">
+        <h2 id="setup-modal-title">Create Admin Account</h2>
+        <button type="button" class="icon-btn" data-close-modal="setup-modal" aria-label="Close modal">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18" /><path d="m6 6 12 12" /></svg>
+        </button>
+      </div>
+      <form id="setup-form" class="modal-body">
+        <p class="confirm-text">Set up the owner account for this Plugin Vault instance. You can add and edit more accounts anytime afterward.</p>
+        <div class="form-group">
+          <label for="setup-username">Username</label>
+          <input type="text" id="setup-username" required minlength="2" maxlength="32" placeholder="admin" autocomplete="username" />
+        </div>
+        <div class="form-group">
+          <label for="setup-display-name">Display name</label>
+          <input type="text" id="setup-display-name" maxlength="60" placeholder="Owner" />
+        </div>
+        <div class="form-group">
+          <label for="setup-password">Password <span class="label-muted">(min 6 chars)</span></label>
+          <input type="password" id="setup-password" required minlength="6" autocomplete="new-password" />
+        </div>
+        <div id="setup-error" class="form-error hidden" role="alert"></div>
+        <div class="modal-footer">
+          <button type="submit" id="setup-submit-btn" class="btn btn-primary">Create Admin</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Sign In Modal -->
+  <div id="login-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="login-modal-title">
+    <div class="modal modal-sm">
+      <div class="modal-header">
+        <h2 id="login-modal-title">Sign in</h2>
+        <button type="button" class="icon-btn" data-close-modal="login-modal" aria-label="Close modal">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18" /><path d="m6 6 12 12" /></svg>
+        </button>
+      </div>
+      <form id="login-form" class="modal-body">
+        <div class="form-group">
+          <label for="login-username">Username</label>
+          <input type="text" id="login-username" required autocomplete="username" />
+        </div>
+        <div class="form-group">
+          <label for="login-password">Password</label>
+          <input type="password" id="login-password" required autocomplete="current-password" />
+        </div>
+        <div id="login-error" class="form-error hidden" role="alert"></div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-close-modal="login-modal">Cancel</button>
+          <button type="submit" id="login-submit-btn" class="btn btn-primary">Sign in</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- My Account Modal -->
+  <div id="my-account-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="my-account-title">
+    <div class="modal modal-sm">
+      <div class="modal-header">
+        <h2 id="my-account-title">My Account</h2>
+        <button type="button" class="icon-btn" data-close-modal="my-account-modal" aria-label="Close modal">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18" /><path d="m6 6 12 12" /></svg>
+        </button>
+      </div>
+      <form id="my-account-form" class="modal-body">
+        <div class="account-meta-box">
+          <div>
+            <strong id="my-account-username">@admin</strong>
+            <span class="role-pill" id="my-account-role">admin</span>
+          </div>
+          <button type="button" id="logout-btn" class="btn btn-secondary btn-sm">Sign out</button>
+        </div>
+        <div class="form-group">
+          <label for="my-display-name">Display name</label>
+          <input type="text" id="my-display-name" maxlength="60" required />
+        </div>
+        <hr class="divider" />
+        <div class="form-group">
+          <label for="my-current-password">Current password <span class="label-muted">(only to change password)</span></label>
+          <input type="password" id="my-current-password" autocomplete="current-password" />
+        </div>
+        <div class="form-group">
+          <label for="my-new-password">New password <span class="label-muted">(min 6 chars)</span></label>
+          <input type="password" id="my-new-password" minlength="6" autocomplete="new-password" />
+        </div>
+        <div id="my-account-error" class="form-error hidden" role="alert"></div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-close-modal="my-account-modal">Close</button>
+          <button type="submit" id="my-account-submit-btn" class="btn btn-primary">Save</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Admin Create / Edit User Modal -->
+  <div id="user-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="user-modal-title">
+    <div class="modal modal-sm">
+      <div class="modal-header">
+        <h2 id="user-modal-title">Add Account</h2>
+        <button type="button" class="icon-btn" data-close-modal="user-modal" aria-label="Close modal">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18" /><path d="m6 6 12 12" /></svg>
+        </button>
+      </div>
+      <form id="user-form" class="modal-body">
+        <input type="hidden" id="user-edit-id" />
+        <div class="form-group">
+          <label for="user-username">Username</label>
+          <input type="text" id="user-username" required minlength="2" maxlength="32" placeholder="e.g. alex" />
+        </div>
+        <div class="form-group">
+          <label for="user-display-name">Display name</label>
+          <input type="text" id="user-display-name" maxlength="60" placeholder="e.g. Alex" />
+        </div>
+        <div class="form-group">
+          <label for="user-role">Permission Role</label>
+          <select id="user-role">
+            <option value="uploader">Uploader — can add plugins &amp; create profiles</option>
+            <option value="admin">Admin — full access &amp; manage accounts</option>
+            <option value="viewer">Viewer — read &amp; download only</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="user-password" id="user-password-label">Password <span class="label-muted">(min 6 chars)</span></label>
+          <input type="password" id="user-password" minlength="6" autocomplete="new-password" />
+        </div>
+        <label class="checkbox-row">
+          <input type="checkbox" id="user-active" checked />
+          <span>Account active (can sign in)</span>
+        </label>
+        <div id="user-error" class="form-error hidden" role="alert"></div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-close-modal="user-modal">Cancel</button>
+          <button type="submit" id="user-submit-btn" class="btn btn-primary">Save account</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Generic Delete Confirmation Modal -->
+  <div id="delete-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="delete-modal-title">
+    <div class="modal modal-sm">
+      <div class="modal-header">
+        <h2 id="delete-modal-title">Confirm deletion</h2>
+        <button type="button" class="icon-btn" data-close-modal="delete-modal" aria-label="Close modal">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18" /><path d="m6 6 12 12" /></svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <p class="confirm-text" id="delete-confirm-text"></p>
+        <div id="delete-error" class="form-error hidden" role="alert"></div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-close-modal="delete-modal">Cancel</button>
+          <button type="button" id="confirm-delete-btn" class="btn btn-danger">Delete permanently</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+  <script src="/app.js" type="module"></script>
+</body>
+</html>
